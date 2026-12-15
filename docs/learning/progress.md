@@ -13,7 +13,7 @@ A topic is only marked **Understood** after your exercise answers have been revi
 
 | Date reported | Topic (with ChatGPT) | Status | Notes for the build |
 |---|---|---|---|
-| — | _nothing reported yet_ | | |
+| 2026-12-15 | OEE and manufacturing KPIs | In progress | You implement `calculate_availability/performance/quality/oee` in `src/autoinsight/analytics/kpis.py` on branch `feature/oee-kpis`. Claude supplied stubs and acceptance tests, and reviews your code. |
 
 > **History:** from 2026-12-14 to 2026-12-15 Claude taught in a side chat (Option B, then a two-stage general → project approach). That arrangement has ended. Its records are kept below as an archive: they still show useful weak spots (rounding too early, missing reasoning).
 
