@@ -13,7 +13,8 @@ A topic is only marked **Understood** after your exercise answers have been revi
 
 | Date reported | Topic (with ChatGPT) | Status | Notes for the build |
 |---|---|---|---|
-| 2026-12-15 | OEE and manufacturing KPIs | In progress | You implement `calculate_availability/performance/quality/oee` in `src/autoinsight/analytics/kpis.py` on branch `feature/oee-kpis`. Claude supplied stubs and acceptance tests, and reviews your code. |
+| 2026-12-15 | OEE and manufacturing KPIs | Done (merged to `main`) | Formulas and special cases correct first time. Missed input validation (4 tests failed) and used `print()` inside calculations; Claude fixed both in review. Your own tests in the "YOUR TESTS" section are still to do. |
+| 2026-12-15 | MTBF and MTTR | In progress | You implement `calculate_mtbf/mttr/inherent_availability` in `src/autoinsight/analytics/reliability.py` on branch `feature/mtbf-mttr`. 15 acceptance tests in `tests/unit/test_reliability.py`. New idea here: return `None` for an undefined KPI (zero failures) instead of raising or returning 0. |
 
 > **History:** from 2026-12-14 to 2026-12-15 Claude taught in a side chat (Option B, then a two-stage general → project approach). That arrangement has ended. Its records are kept below as an archive: they still show useful weak spots (rounding too early, missing reasoning).
 
