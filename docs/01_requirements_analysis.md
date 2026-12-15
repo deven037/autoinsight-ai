@@ -84,7 +84,7 @@ Every KPI below gets one SQL definition, one Python test with a hand-calculated 
 | KPI | Formula | Notes |
 |---|---|---|
 | **Availability** | Run Time ÷ Planned Production Time | Run Time = Planned Production Time − Downtime |
-| **Performance** | (Ideal Cycle Time × Total Count) ÷ Run Time | Capped at 1.0. A value above 1 means the ideal cycle time is wrong. |
+| **Performance** | (Ideal Cycle Time × Total Count) ÷ Run Time | Must not exceed 1.0. A value above 1 means the ideal cycle time or the counts are wrong, so it is rejected as a data error, not silently capped. |
 | **Quality rate** | Good Count ÷ Total Count | |
 | **OEE** | Availability × Performance × Quality | World-class benchmark is about 85% |
 | Throughput | Good Count ÷ Run Time (units/hour) | |
