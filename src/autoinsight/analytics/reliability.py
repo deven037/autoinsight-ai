@@ -1,10 +1,6 @@
 """Maintenance reliability KPIs: MTBF, MTTR and inherent availability.
 
-YOUR TASK: replace each ``raise NotImplementedError`` with a working
-implementation. The specification for each function is in its docstring.
-Run the tests to check your work:
-
-    .\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_reliability.py -v
+Tests: tests/unit/test_reliability.py
 
 Conventions (same as kpis.py):
     * Times are in MINUTES. Convert to hours only when displaying.
@@ -51,7 +47,16 @@ def calculate_mtbf(operating_time_min: float, failure_count: int) -> float | Non
         >>> calculate_mtbf(7200, 4)
         1800.0
     """
-    raise NotImplementedError("Your implementation goes here")
+    if operating_time_min <= 0:
+        raise ValueError(f"operating_time_min must be > 0, got {operating_time_min}")
+
+    if failure_count < 0:
+        raise ValueError(f"failure_count must be >= 0, got {failure_count}")
+
+    if failure_count == 0:
+        return None
+
+    return operating_time_min / failure_count
 
 
 def calculate_mttr(repair_times_min: Sequence[float]) -> float | None:
@@ -76,7 +81,14 @@ def calculate_mttr(repair_times_min: Sequence[float]) -> float | None:
         >>> calculate_mttr([45, 120, 30, 85])
         70.0
     """
-    raise NotImplementedError("Your implementation goes here")
+    if not repair_times_min:
+        return None
+
+    for i, repair_time in enumerate(repair_times_min):
+        if repair_time <= 0:
+            raise ValueError(f"Repair time at index {i} must be positive, got {repair_time}")
+
+    return sum(repair_times_min) / len(repair_times_min)
 
 
 def calculate_inherent_availability(mtbf_min: float, mttr_min: float) -> float:
@@ -99,4 +111,12 @@ def calculate_inherent_availability(mtbf_min: float, mttr_min: float) -> float:
         >>> calculate_inherent_availability(1800, 70)   # 1800 / 1870
         0.9625668449197861
     """
-    raise NotImplementedError("Your implementation goes here")
+
+    if mtbf_min <= 0:
+        raise ValueError(f"mtbf_min must be > 0, got {mtbf_min}")
+
+    elif mttr_min < 0:
+        raise ValueError(f"mttr_min must be >= 0, got {mttr_min}")
+
+    else:
+        return mtbf_min / (mtbf_min + mttr_min)
