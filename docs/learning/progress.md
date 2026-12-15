@@ -14,7 +14,8 @@ A topic is only marked **Understood** after your exercise answers have been revi
 | Date reported | Topic (with ChatGPT) | Status | Notes for the build |
 |---|---|---|---|
 | 2026-12-15 | OEE and manufacturing KPIs | Done (merged to `main`) | Formulas and special cases correct first time. Missed input validation (4 tests failed) and used `print()` inside calculations; Claude fixed both in review. Your own tests in the "YOUR TESTS" section are still to do. |
-| 2026-12-15 | MTBF and MTTR | In progress | You implement `calculate_mtbf/mttr/inherent_availability` in `src/autoinsight/analytics/reliability.py` on branch `feature/mtbf-mttr`. 15 acceptance tests in `tests/unit/test_reliability.py`. New idea here: return `None` for an undefined KPI (zero failures) instead of raising or returning 0. |
+| 2026-12-15 | MTBF and MTTR | Done (merged to `main`) | All 15 tests passed first try, with validation first (improvement on OEE). Fixed the MTTR error message with `enumerate()` after review. Own tests skipped by choice to keep moving; still to do in `test_reliability.py`. |
+| 2026-12-15 | Quality KPIs (FPY, defect rate, PPM, scrap, rework) | In progress | You implement `src/autoinsight/analytics/quality.py` on branch `feature/quality-kpis`; 25 acceptance tests in `tests/unit/test_quality.py`. New idea: write shared checks once in a private helper `_rate` (DRY) instead of copying them into each function. |
 
 > **History:** from 2026-12-14 to 2026-12-15 Claude taught in a side chat (Option B, then a two-stage general → project approach). That arrangement has ended. Its records are kept below as an archive: they still show useful weak spots (rounding too early, missing reasoning).
 
