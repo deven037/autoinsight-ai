@@ -1,0 +1,103 @@
+# AutoInsight AI — Learning Progress Log
+
+Tracks what has been taught, exercises set, your answers, review feedback and understanding status.
+A topic is only marked **Understood** after your exercise answers have been reviewed and any gaps fixed.
+
+## Teaching arrangement (current, decided 2026-12-15)
+- **Teacher: ChatGPT only.** All concepts, examples and exercises are learned with ChatGPT.
+- **Claude (main chat): technical implementation and code mentoring only.** Builds the project, explains every important technical decision, and reviews code you write for the project. Claude does not give lessons or exercises.
+- **How the two connect:** you tell Claude in the main chat what you're currently learning. Claude records it in the table below and keeps the build in step with it: building on topics you've covered, and explaining project code in terms of what you've learned.
+- **Schedule:** about 2 h/day (learning with ChatGPT, then building in the main chat).
+
+## Currently learning (reported by you)
+
+| Date reported | Topic (with ChatGPT) | Status | Notes for the build |
+|---|---|---|---|
+| — | _nothing reported yet_ | | |
+
+> **History:** from 2026-12-14 to 2026-12-15 Claude taught in a side chat (Option B, then a two-stage general → project approach). That arrangement has ended. Its records are kept below as an archive: they still show useful weak spots (rounding too early, missing reasoning).
+
+---
+
+# Archive: Claude side-chat teaching (2026-12-14 to 2026-12-15)
+
+## Status legend
+`Not started` · `In progress` · `Exercises set` · `Under review` · `Understood`
+
+## Module overview
+
+| # | Module | Status |
+|---|--------|--------|
+| 1 | Business Understanding & Data Engineering | In progress |
+| 2 | Advanced SQL Analytics | Not started |
+| 3 | Python Data Analytics | Not started |
+| 4 | Business Intelligence (Power BI) | Not started |
+| 5 | Predictive Maintenance (ML) | Not started |
+| 6 | AI Analytics Assistant (Claude API) | Not started |
+| 7 | Application & Deployment | Not started |
+
+## Module 1 topics
+
+| Topic | Status | Date started | Date understood |
+|-------|--------|--------------|-----------------|
+| 1.1 Business requirements & manufacturing KPIs (OEE) | Paused (under review) | 2026-12-14 | — |
+| 1.2 Dataset research & evaluation | Not started | — | — |
+| 1.3 Database schema design | Not started | — | — |
+| 1.4 Data ingestion & validation pipelines | Not started | — | — |
+
+## General KPI course (side track, started 2026-12-15)
+Taken before finishing Lesson 1.1, at the learner's request. Lesson 1.1 resumes afterwards.
+
+| Lesson | Topic | Status |
+|--------|-------|--------|
+| G1 | Metric vs. KPI | Exercises set |
+| G2 | Leading vs. lagging KPIs | Not started |
+| G3 | Designing a KPI (definition card, SMART) | Not started |
+| G4 | KPI trees | Not started |
+| G5 | Targets & benchmarks | Not started |
+| G6 | KPI pitfalls (Goodhart, vanity metrics, averages) | Not started |
+
+---
+
+## Session log
+
+### 2026-12-15: General Lesson G1: Metric vs. KPI
+**Taught:** metric vs. KPI, the four-test check (goal, target, owner, action), vanity metrics.
+**Exercises set:** G1-A to G1-C.
+**Your answers (G1-A, 2026-12-15):** 1 Metric, 2 KPI, 3 KPI, 4 KPI, 5 Metric (vanity), 6 Metric. No reasons given.
+**Review:** 5/6 correct. #3 (patients treated per day) is wrong: it measures throughput, not waiting time, so it fails the goal test for this goal. Reasons were required but missing.
+**Gaps:** judging "sounds important" instead of "is directly linked to *this* goal"; reasoning not shown (again, as in 1.1-A).
+**Pending:** G1-B, G1-C.
+
+### 2026-12-14: Lesson 1.1: Business requirements & manufacturing KPIs
+**Taught:**
+- Turning business questions into measurable KPIs
+- OEE = Availability × Performance × Quality, with a worked example
+
+**Exercises set:** 1.1-A to 1.1-D (see lesson in chat).
+
+**Your answers (2026-12-15, partial):**
+- 1.1-A: A = 90%, P = 89.9%, Q = 95%, OEE = 0.90 × 0.89 × 0.95 = 76%
+- 1.1-B: Biggest loss is performance, 11.1% lost
+- 1.1-C, 1.1-D: not yet submitted
+
+**Review & feedback:**
+- 1.1-A: All three factors correct ✓. OEE is slightly off: 89.9% was rounded to 0.89 mid-calculation, giving 76.1%. Correct OEE = 0.900 × 0.899 × 0.950 = **76.9%**. Cross-check (646 × 0.5 ÷ 420 = 76.9%) not done. Working not shown.
+- 1.1-B: Correct factor (performance) ✓. Loss size wrong: 100 − 89.9 = **10.1%**, not 11.1%. Cause and recommended action missing.
+
+**Mistakes / gaps to revisit:**
+- Rounding intermediate values too early → keep full precision, round only the final answer
+- Skipped the cross-check validation step
+- Interpretation incomplete: identified the factor but gave no cause or action
+- 1.1-C: couldn't solve it after hints. Taught explicitly on 2026-12-15: choosing a KPI from the decision it supports (downtime % / MTBF / MTTR; defect rate vs First Pass Yield; days of supply vs turnover vs stockouts). Check-up exercise 1.1-E set to confirm understanding.
+- 1.1-E part 1 (2026-12-15): "MTTR, because repairs take hours". Correct ✓, but the reasoning was thin (didn't say why MTBF would miss the problem). Part 2 (value of MTBF) not answered.
+- Still pending: corrected 1.1-A working, 1.1-B cause + action, 1.1-D, 1.1-E part 2
+
+---
+
+## Concepts mastered
+_(none yet)_
+
+## Recurring mistakes to watch
+- Early rounding of intermediate results (first seen 1.1-A)
+- Answers given without reasoning (1.1-A, G1-A)

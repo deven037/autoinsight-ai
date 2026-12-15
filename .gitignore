@@ -1,0 +1,45 @@
+# ---- Secrets: NEVER commit ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.streamlit/secrets.toml
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# ---- Tools and caches ----
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+
+# ---- IDE ----
+.idea/
+.vscode/
+
+# ---- Data (large, licensed or regenerable: recreated by scripts) ----
+data/external/*
+data/simulated/*
+!data/**/.gitkeep
+
+# ---- Model artefacts ----
+models/*
+!models/.gitkeep
+
+# ---- Power BI temp/backup files ----
+*.pbix.bak
+~$*
+
+# ---- OS ----
+Thumbs.db
+Desktop.ini
+.DS_Store

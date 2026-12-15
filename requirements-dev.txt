@@ -1,0 +1,10 @@
+# Development tools, on top of the runtime dependencies.
+-r requirements.txt
+
+pytest==9.2.0
+ruff==0.17.7
+jupyterlab==4.7.0
+
+# Install the project package itself in editable mode,
+# so `import autoinsight` works everywhere (scripts, notebooks, tests).
+-e .

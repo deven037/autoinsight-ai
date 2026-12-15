@@ -1,0 +1,8 @@
+# Store text files with LF line endings in Git; check out with the OS default.
+* text=auto
+
+# Binary files: never touch their bytes.
+*.pbix binary
+*.png  binary
+*.jpg  binary
+*.joblib binary
