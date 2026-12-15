@@ -1,10 +1,6 @@
 """Manufacturing KPI calculations: OEE and its three factors.
 
-YOUR TASK: replace each ``raise NotImplementedError`` with a working
-implementation. The specification for each function is in its docstring.
-Run the tests to check your work:
-
-    python -m pytest tests/unit/test_kpis.py -v
+Tests: tests/unit/test_kpis.py
 
 Conventions used by every function in this module:
     * Times are in MINUTES. Ideal cycle time is MINUTES PER UNIT.
@@ -46,7 +42,17 @@ def calculate_availability(planned_time_min: float, downtime_min: float) -> floa
         >>> calculate_availability(480, 48)
         0.9
     """
-    raise NotImplementedError("Your implementation goes here")
+    if planned_time_min <= 0:
+        raise ValueError(f"planned_time_min must be > 0, got {planned_time_min}")
+    if downtime_min < 0:
+        raise ValueError(f"downtime_min must be >= 0, got {downtime_min}")
+    if downtime_min > planned_time_min:
+        raise ValueError(
+            f"downtime_min ({downtime_min}) cannot exceed planned_time_min ({planned_time_min})"
+        )
+
+    run_time = planned_time_min - downtime_min
+    return run_time / planned_time_min
 
 
 def calculate_performance(
@@ -68,7 +74,21 @@ def calculate_performance(
             Above 1 means "faster than the fastest possible", so the ideal
             cycle time or the count must be wrong. Reject it; don't cap it.
     """
-    raise NotImplementedError("Your implementation goes here")
+    if ideal_cycle_time_min <= 0:
+        raise ValueError(f"ideal_cycle_time_min must be > 0, got {ideal_cycle_time_min}")
+    if total_count < 0:
+        raise ValueError(f"total_count must be >= 0, got {total_count}")
+    if run_time_min <= 0:
+        raise ValueError(f"run_time_min must be > 0, got {run_time_min}")
+
+    performance = (ideal_cycle_time_min * total_count) / run_time_min
+    if performance > 1:
+        raise ValueError(
+            f"performance is {performance:.4f} (> 1): {total_count} units at "
+            f"{ideal_cycle_time_min} min each cannot fit in {run_time_min} min. "
+            "Check the ideal cycle time or the count."
+        )
+    return performance
 
 
 def calculate_quality(good_count: int, total_count: int) -> float:
@@ -85,7 +105,16 @@ def calculate_quality(good_count: int, total_count: int) -> float:
         ValueError: If counts are negative, total is zero, or good_count is
             greater than total_count.
     """
-    raise NotImplementedError("Your implementation goes here")
+    if good_count < 0:
+        raise ValueError(f"good_count must be >= 0, got {good_count}")
+    if total_count <= 0:
+        raise ValueError(f"total_count must be > 0, got {total_count}")
+    if good_count > total_count:
+        raise ValueError(
+            f"good_count ({good_count}) cannot exceed total_count ({total_count})"
+        )
+
+    return good_count / total_count
 
 
 def calculate_oee(
@@ -116,4 +145,18 @@ def calculate_oee(
         Availability 0.9 × Performance 0.898148... × Quality 0.949742...
         = 0.767708...
     """
-    raise NotImplementedError("Your implementation goes here")
+    # Validate the times first, so bad data raises instead of hitting a special case.
+    availability = calculate_availability(planned_time_min, downtime_min)
+
+    run_time = planned_time_min - downtime_min
+    if run_time == 0:
+        return 0.0  # Down for the whole planned period.
+
+    performance = calculate_performance(ideal_cycle_time_min, total_count, run_time)
+
+    if total_count == 0:
+        return 0.0  # Ran, but produced nothing.
+
+    quality = calculate_quality(good_count, total_count)
+
+    return availability * performance * quality
