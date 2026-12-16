@@ -1,7 +1,7 @@
 # 04: Dataset Research
 
-**Status:** Draft. **Nothing has been downloaded yet.** Each download needs your approval first.
-**Last updated:** 2026-12-14
+**Status:** AI4I 2020 and Azure PdM (Microsoft's copy) were **approved and downloaded on 2026-12-16**; their records, checksums and profiles are in [data/README.md](../data/README.md). Any other download still needs your approval first.
+**Last updated:** 2026-12-16 (AI4I and Azure PdM checked at their sources)
 
 > **Most important finding:** the two best-known predictive maintenance datasets are **synthetic**, created by their authors to imitate real machines. This is normal, because companies rarely publish real failure data. We'll say so openly everywhere.
 
@@ -15,8 +15,9 @@
 |---|---|
 | **Source** | UCI Machine Learning Repository, dataset #601 ([link](https://archive.ics.uci.edu/dataset/601/ai4i+2020+predictive+maintenance+dataset)) |
 | **Author / paper** | S. Matzka, "Explainable Artificial Intelligence for Predictive Maintenance Applications", AI4I conference, 2020 |
-| **Licence** | CC BY 4.0: free to use with attribution |
-| **Records** | 10,000 rows |
+| **Licence** | CC BY 4.0, stated on the UCI page: sharing and adaptation for any purpose, with credit. Cite: *AI4I 2020 Predictive Maintenance Dataset* (2020), UCI Machine Learning Repository, https://doi.org/10.24432/C5HS5C |
+| **Download** *(verified 2026-12-16)* | https://archive.ics.uci.edu/static/public/601/ai4i+2020+predictive+maintenance+dataset.zip (about 510 KB). Contains one file, `ai4i2020.csv`. UCI states no missing values. |
+| **Records** | 10,000 rows (UCI page) |
 | **Columns (14)** | `UDI` (row id), `Product ID`, `Type` (L/M/H quality variant), `Air temperature [K]`, `Process temperature [K]`, `Rotational speed [rpm]`, `Torque [Nm]`, `Tool wear [min]`, `Machine failure` (target), and 5 failure-mode flags: `TWF` (tool wear), `HDF` (heat dissipation), `PWF` (power), `OSF` (overstrain), `RNF` (random) |
 | **Real or synthetic?** | **Synthetic.** Modelled after a milling machine. Temperatures come from a random-walk process, and torque is drawn from a normal distribution around 40 Nm. |
 | **Business relevance** | Machining (for example, powertrain parts). Shows how process conditions relate to failure modes. |
@@ -27,14 +28,26 @@
 
 | Item | Detail |
 |---|---|
-| **Source** | Released by Microsoft with its Azure ML *Predictive Maintenance Modelling Guide*. Commonly obtained from a Kaggle mirror. |
-| **Licence** | ⚠️ **Not yet confirmed.** We must check the licence on the exact download page before using it. |
-| **Records** | 5 related tables: hourly **telemetry** (reported as 876,100 rows), **errors**, **maintenance**, **failures**, **machines** (100 machines) |
+| **Source** | Released by Microsoft with its *Predictive Maintenance Modelling Guide* (2016). Two copies exist (checked 2026-12-16), see the table below. |
+| **Licence** | Microsoft's copy: the repository's `LICENSE` file is **CC BY 4.0**, and no separate data licence was found. Kaggle copy: licence shown as **"Unknown"**. |
+| **Records** | 5 related tables: hourly **telemetry**, **errors**, **maintenance**, **failures**, **machines**. We use Microsoft's 1,000-machine copy and load **machines 1–100** (876,100 telemetry rows); counts in [data/README.md](../data/README.md). |
 | **Columns** | Telemetry: `datetime`, `machineID`, `volt`, `rotate`, `pressure`, `vibration`. Errors: `datetime`, `machineID`, `errorID`. Maintenance: `datetime`, `machineID`, `comp` (component replaced). Failures: `datetime`, `machineID`, `failure` (component). Machines: `machineID`, `model`, `age`. |
 | **Real or synthetic?** | **Synthetic** (simulated by Microsoft). Covers one year of hourly data (2015), with maintenance records also from 2014. |
 | **Business relevance** | Exactly the data a maintenance team works with: sensors, error logs, maintenance history and failures across a fleet. |
 | **Fits our project** | Gives the fictional plant its **100 machines and timeline**. Feeds Module 1 (multi-table ingestion, foreign keys), Module 2 (joins, window functions for MTBF/MTTR), Module 4 (machine dashboard) and Module 5 (time-based "fail in the next 24 h" model). |
-| **Limitations** | Synthetic. Generic machines, not labelled as automotive. Times are rounded to the hour. The licence must be checked. |
+| **Limitations** | Synthetic. Generic machines, not labelled as automotive. Times are rounded to the hour. |
+
+**The two copies (checked 2026-12-16):**
+
+| | Microsoft (official) | Kaggle re-upload |
+|---|---|---|
+| Location | `github.com/microsoft/SQL-Server-R-Services-Samples`, folder `PredictiveMaintenanceModelingGuide/Data` (repository archived, read-only). Files are stored with Git LFS. | `kaggle.com/datasets/arnabbiswas1/microsoft-azure-predictive-maintenance` (re-uploaded in Oct 2020 "after the original Microsoft blog post became unavailable") |
+| Licence | CC BY 4.0 (repository `LICENSE`) | Unknown |
+| Machines | **1,000** | **100** |
+| Files | `telemetry.csv` 810 MB (8,761,000 rows) · `maint.csv` 1.07 MB (32,592 rows) · `errors.csv` 0.41 MB (11,967 rows) · `failures.csv` 0.22 MB · `machines.csv` 16 KB (1,000 rows) | `PdM_telemetry/errors/maint/failures/machines.csv`, 80.4 MB in total (telemetry reported as 876,100 rows) |
+| Download | Direct from GitHub, no login | Needs a Kaggle account |
+
+Row counts for the Microsoft copy come from the outputs of Microsoft's own ingestion notebook (`Azure-Samples/MachineLearningSamples-PredictiveMaintenance`); the failures count wasn't visible there. Sizes come from the Git LFS pointer files. All counts are re-checked when we profile the data.
 
 ### 3. Project simulator (our own) ✅ *Recommended: fills the gaps*
 
@@ -98,6 +111,8 @@ Each dataset is then recorded in `data/README.md`.
 
 **Sources consulted:**
 [UCI: AI4I 2020](https://archive.ics.uci.edu/dataset/601/ai4i+2020+predictive+maintenance+dataset) ·
+[Microsoft data folder (GitHub)](https://github.com/microsoft/SQL-Server-R-Services-Samples/tree/master/PredictiveMaintenanceModelingGuide/Data) ·
+[Kaggle re-upload](https://www.kaggle.com/datasets/arnabbiswas1/microsoft-azure-predictive-maintenance) ·
 [Microsoft: Predictive Maintenance Modelling Guide](https://learn.microsoft.com/en-us/archive/blogs/machinelearning/predictive-maintenance-modelling-guide-in-the-cortana-intelligence-gallery) ·
 [Survey describing the Azure PdM dataset (arXiv 2110.05015)](https://arxiv.org/pdf/2110.05015) ·
 [Bosch Kaggle challenge analysis (arXiv 1701.00705)](https://arxiv.org/abs/1701.00705) ·
