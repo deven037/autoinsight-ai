@@ -173,3 +173,34 @@ def test_negative_inventory_values_are_rejected(func, args):
 #   * A second turnover example from your ChatGPT lessons, calculated BY HAND
 #   * Does halving the average inventory double the turnover? Test it.
 # ===========================================================================
+
+def test_exact_date_and_exact_quantity_is_otif():
+    # Boundary for both rules: same day, same quantity.
+    on_the_dot = Delivery(date(2026, 4, 1), date(2026, 4, 1), 50, 50)
+    assert is_on_time(on_the_dot)
+    assert is_in_full(on_the_dot)
+    assert calculate_otif([on_the_dot]) == pytest.approx(1.0)
+
+
+def test_otif_is_zero_when_every_delivery_is_late():
+    # Zero (not None): there were deliveries, and none hit the target.
+    late = [
+        Delivery(date(2026, 4, 1), date(2026, 4, 2), 50, 50),
+        Delivery(date(2026, 4, 5), date(2026, 4, 9), 70, 70),
+    ]
+    assert calculate_otif(late) == 0.0
+
+
+def test_second_turnover_example():
+    # Opening 80,000, closing 120,000 -> average 100,000.
+    # Materials used 450,000 -> turnover 4.5 times a year.
+    average = calculate_average_inventory(80_000, 120_000)
+    assert average == pytest.approx(100_000)
+    assert calculate_inventory_turnover(450_000, average) == pytest.approx(4.5)
+
+
+def test_halving_average_inventory_doubles_turnover():
+    # Same consumption, half the stock held -> twice as many turns.
+    assert calculate_inventory_turnover(240_000, 20_000) == pytest.approx(
+        2 * calculate_inventory_turnover(240_000, 40_000)
+    )

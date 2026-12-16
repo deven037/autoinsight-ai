@@ -1,11 +1,7 @@
 """Supply chain KPIs: supplier OTIF, supplier PPM, inventory turnover and
 days of inventory on hand.
 
-YOUR TASK: replace each ``raise NotImplementedError`` with a working
-implementation. The specification for each function is in its docstring.
-Run the tests to check your work:
-
-    .\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_supply_chain.py -v
+Tests: tests/unit/test_supply_chain.py
 
 Conventions (same as the other KPI modules):
     * Rates are FRACTIONS between 0 and 1; PPM is parts per million.
@@ -13,10 +9,10 @@ Conventions (same as the other KPI modules):
     * Invalid input raises ``ValueError`` with a message that names the bad
       argument (and, for lists, its index) and its value.
     * An undefined result returns ``None``.
-    * Reuse ``checked_rate`` from ``autoinsight.analytics.ratios`` wherever a
-      KPI is "part / whole". Don't rewrite its checks.
+    * ``checked_rate`` (analytics/ratios.py) is reused wherever a KPI is
+      "part / whole".
 
-NEW in this exercise:
+Design notes:
     * Dates. OTIF works on delivery RECORDS that hold ``datetime.date``
       values, like the rows you'll get from the database. Python compares
       dates with ``<`` and ``<=`` just like numbers.
@@ -38,7 +34,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from autoinsight.analytics.ratios import checked_rate  # noqa: F401  (you'll use it)
+from autoinsight.analytics.ratios import checked_rate
 
 PPM_FACTOR = 1_000_000
 
@@ -64,7 +60,7 @@ def is_on_time(delivery: Delivery) -> bool:
     Business rule for this project: early counts as on time. (Some plants use
     a delivery window and count early as a miss too; we keep it simple.)
     """
-    raise NotImplementedError("Your implementation goes here")
+    return delivery.delivered_date <= delivery.promised_date
 
 
 def is_in_full(delivery: Delivery) -> bool:
@@ -72,7 +68,7 @@ def is_in_full(delivery: Delivery) -> bool:
 
     Business rule for this project: over-delivery counts as in full.
     """
-    raise NotImplementedError("Your implementation goes here")
+    return delivery.quantity_delivered >= delivery.quantity_ordered
 
 
 def calculate_otif(deliveries: Sequence[Delivery]) -> float | None:
@@ -90,7 +86,22 @@ def calculate_otif(deliveries: Sequence[Delivery]) -> float | None:
     Example:
         5 deliveries, 2 of them on time and in full -> 0.4
     """
-    raise NotImplementedError("Your implementation goes here")
+    for i, delivery in enumerate(deliveries):
+        if delivery.quantity_ordered <= 0:
+            raise ValueError(
+                f"deliveries[{i}].quantity_ordered must be > 0, got {delivery.quantity_ordered}"
+            )
+        if delivery.quantity_delivered < 0:
+            raise ValueError(
+                f"deliveries[{i}].quantity_delivered must be >= 0, "
+                f"got {delivery.quantity_delivered}"
+            )
+
+    if not deliveries:
+        return None
+
+    otif_count = sum(1 for d in deliveries if is_on_time(d) and is_in_full(d))
+    return otif_count / len(deliveries)
 
 
 # ---------------------------- Supplier PPM --------------------------------
@@ -98,17 +109,28 @@ def calculate_otif(deliveries: Sequence[Delivery]) -> float | None:
 def calculate_supplier_ppm(rejected_units: int, units_received: int) -> float | None:
     """Return rejected parts per million received from a supplier.
 
-    Use ``checked_rate``, then scale by ``PPM_FACTOR``. ``None`` if nothing
+    Uses ``checked_rate``, then scales by ``PPM_FACTOR``. ``None`` if nothing
     was received.
 
     Example:
         >>> calculate_supplier_ppm(18, 12_000)
         1500.0
     """
-    raise NotImplementedError("Your implementation goes here")
+    rejected_share = checked_rate(
+        rejected_units, units_received, "rejected_units", "units_received"
+    )
+    if rejected_share is None:
+        return None
+    return rejected_share * PPM_FACTOR
 
 
 # ------------------------------ Inventory ---------------------------------
+
+def _check_non_negative(value: float, name: str) -> None:
+    """Raise ValueError if ``value`` is negative. Shared by the inventory KPIs."""
+    if value < 0:
+        raise ValueError(f"{name} must be >= 0, got {value}")
+
 
 def calculate_average_inventory(opening_value: float, closing_value: float) -> float:
     """Return the simple average of opening and closing inventory value.
@@ -120,7 +142,9 @@ def calculate_average_inventory(opening_value: float, closing_value: float) -> f
         >>> calculate_average_inventory(50_000, 30_000)
         40000.0
     """
-    raise NotImplementedError("Your implementation goes here")
+    _check_non_negative(opening_value, "opening_value")
+    _check_non_negative(closing_value, "closing_value")
+    return (opening_value + closing_value) / 2
 
 
 def calculate_inventory_turnover(
@@ -129,7 +153,7 @@ def calculate_inventory_turnover(
     """Return how many times the inventory was used up and replaced in the period.
 
     Unlike the other KPIs this is NOT a fraction: 6.0 means "six times a
-    year", so don't use ``checked_rate`` here (its "part <= whole" check
+    year", so ``checked_rate`` is not used here (its "part <= whole" check
     would wrongly reject it).
 
     Returns:
@@ -143,7 +167,11 @@ def calculate_inventory_turnover(
         >>> calculate_inventory_turnover(240_000, 40_000)
         6.0
     """
-    raise NotImplementedError("Your implementation goes here")
+    _check_non_negative(cost_of_materials_consumed, "cost_of_materials_consumed")
+    _check_non_negative(average_inventory_value, "average_inventory_value")
+    if average_inventory_value == 0:
+        return None
+    return cost_of_materials_consumed / average_inventory_value
 
 
 def calculate_days_of_inventory(
@@ -164,4 +192,8 @@ def calculate_days_of_inventory(
         >>> calculate_days_of_inventory(30_000, 1_000)
         30.0
     """
-    raise NotImplementedError("Your implementation goes here")
+    _check_non_negative(inventory_on_hand, "inventory_on_hand")
+    _check_non_negative(average_daily_consumption, "average_daily_consumption")
+    if average_daily_consumption == 0:
+        return None
+    return inventory_on_hand / average_daily_consumption
