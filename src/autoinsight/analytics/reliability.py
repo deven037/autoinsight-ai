@@ -1,6 +1,9 @@
-"""Maintenance reliability KPIs: MTBF, MTTR and inherent availability.
+"""Maintenance reliability and downtime KPIs.
 
-Tests: tests/unit/test_reliability.py
+MTBF, MTTR and inherent availability, plus downtime %, unplanned downtime
+share and machine utilisation.
+
+Tests: tests/unit/test_reliability.py and tests/unit/test_downtime.py
 
 Conventions (same as kpis.py):
     * Times are in MINUTES. Convert to hours only when displaying.
@@ -12,10 +15,13 @@ Conventions (same as kpis.py):
       good news, not bad data, so it must not raise, and it must not return 0
       (0 would mean "fails constantly", the opposite of the truth).
 
-Formulas (docs/01_requirements_analysis.md, section 4.1):
-    MTBF                 = Total operating time / Number of failures
-    MTTR                 = Total repair time / Number of repairs
-    Inherent availability = MTBF / (MTBF + MTTR)
+Formulas (docs/01_requirements_analysis.md, section 4.2):
+    MTBF                      = Total operating time / Number of failures
+    MTTR                      = Total repair time / Number of repairs
+    Inherent availability     = MTBF / (MTBF + MTTR)
+    Downtime %                = Downtime / Planned production time
+    Unplanned downtime share  = Unplanned downtime / Total downtime
+    Machine utilisation       = Run time / Calendar time
 
 "Operating time" means time the machine was actually running. It does NOT
 include the time spent being repaired.
@@ -24,6 +30,8 @@ include the time spent being repaired.
 from __future__ import annotations
 
 from collections.abc import Sequence
+
+from autoinsight.analytics.ratios import checked_rate
 
 
 def calculate_mtbf(operating_time_min: float, failure_count: int) -> float | None:
@@ -120,3 +128,74 @@ def calculate_inherent_availability(mtbf_min: float, mttr_min: float) -> float:
 
     else:
         return mtbf_min / (mtbf_min + mttr_min)
+
+
+# ===========================================================================
+# DOWNTIME KPIs
+# All three are "part / whole", so each is a call to ``checked_rate``
+# (analytics/ratios.py), which supplies the checks (no negatives,
+# part <= whole, whole == 0 -> None).
+#
+# What matters is the DENOMINATOR. Three different "wholes":
+#   * Planned production time: the time we INTENDED to run (shifts).
+#   * Total downtime: all stopped time inside the planned time.
+#   * Calendar time: every minute in the period, 24/7, planned or not.
+# Using the wrong one is the most common KPI mistake in real reports.
+# ===========================================================================
+
+def calculate_downtime_pct(downtime_min: float, planned_time_min: float) -> float | None:
+    """Return the share of planned production time lost to stops.
+
+    The mirror image of availability: downtime % = 1 - availability.
+
+    Returns:
+        A fraction between 0 and 1, or ``None`` if planned time is 0
+        (nothing was planned, so nothing could be lost).
+
+    Example:
+        >>> calculate_downtime_pct(360, 4800)
+        0.075
+    """
+    return checked_rate(downtime_min, planned_time_min, "downtime_min", "planned_time_min")
+
+
+def calculate_unplanned_downtime_share(
+    unplanned_downtime_min: float, total_downtime_min: float
+) -> float | None:
+    """Return the share of downtime that was unplanned (breakdowns).
+
+    Planned downtime is things like changeovers and scheduled maintenance.
+    A high unplanned share means maintenance is reactive ("fix it when it
+    breaks"), which is what predictive maintenance (Module 5) aims to reduce.
+
+    Returns:
+        A fraction between 0 and 1, or ``None`` if there was no downtime at all.
+
+    Example:
+        >>> calculate_unplanned_downtime_share(270, 360)
+        0.75
+    """
+    return checked_rate(
+        unplanned_downtime_min,
+        total_downtime_min,
+        "unplanned_downtime_min",
+        "total_downtime_min",
+    )
+
+
+def calculate_machine_utilisation(run_time_min: float, calendar_time_min: float) -> float | None:
+    """Return the share of ALL time (24/7) the machine was actually running.
+
+    Unlike availability, this counts nights, weekends and unplanned shifts as
+    unused time. It answers "do we need another machine?", not "is this
+    machine reliable?".
+
+    Returns:
+        A fraction between 0 and 1, or ``None`` if calendar time is 0.
+
+    Example:
+        One week = 7 x 24 x 60 = 10,080 min; ran 4,440 min:
+        >>> calculate_machine_utilisation(4440, 10080)
+        0.44047619047619047
+    """
+    return checked_rate(run_time_min, calendar_time_min, "run_time_min", "calendar_time_min")
