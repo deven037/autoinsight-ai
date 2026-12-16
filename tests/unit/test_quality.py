@@ -131,3 +131,34 @@ def test_error_message_names_the_argument():
 #   * Error message for calculate_ppm names "defective_units"
 #   * One defect in a million units: what PPM do you expect?
 # ===========================================================================
+
+def test_second_worked_example():
+    # 5,000 inspected, 4,850 right first time, 150 defective:
+    # 100 reworked, 50 scrapped.
+    #   FPY    = 4850 / 5000 = 0.97
+    #   Defect = 150 / 5000  = 0.03  -> PPM 30,000
+    #   Scrap  = 50 / 5000   = 0.01
+    #   Rework = 100 / 5000  = 0.02
+    assert calculate_fpy(4850, 5000) == pytest.approx(0.97)
+    assert calculate_ppm(150, 5000) == pytest.approx(30_000)
+    assert calculate_scrap_rate(50, 5000) == pytest.approx(0.01)
+    assert calculate_rework_rate(100, 5000) == pytest.approx(0.02)
+
+
+def test_one_defect_in_a_million_is_one_ppm():
+    assert calculate_ppm(1, 1_000_000) == pytest.approx(1.0)
+
+
+def test_ppm_error_message_names_defective_units():
+    with pytest.raises(ValueError, match="defective_units"):
+        calculate_ppm(2100, 2000)
+
+
+def test_fpy_and_defect_rate_need_not_add_to_one_if_not_all_inspected():
+    # Sampling: 2,000 made, only 200 inspected; 190 passed first time,
+    # 10 defective. Rates are over INSPECTED units, so they still add to 1
+    # when both use the same denominator...
+    assert calculate_fpy(190, 200) + calculate_defect_rate(10, 200) == pytest.approx(1.0)
+    # ...but mixing denominators (defects over everything produced) breaks it:
+    # 0.95 + 10/2000 = 0.955. Always divide by the units actually inspected.
+    assert calculate_fpy(190, 200) + calculate_defect_rate(10, 2000) == pytest.approx(0.955)

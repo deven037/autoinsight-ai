@@ -1,10 +1,6 @@
 """Quality KPIs: First Pass Yield, defect rate, PPM, scrap rate, rework rate.
 
-YOUR TASK: replace each ``raise NotImplementedError`` with a working
-implementation. The specification for each function is in its docstring.
-Run the tests to check your work:
-
-    .\\.venv\\Scripts\\python.exe -m pytest tests/unit/test_quality.py -v
+Tests: tests/unit/test_quality.py
 
 Conventions (same as kpis.py and reliability.py):
     * Rates are FRACTIONS between 0 and 1. PPM is the one exception: it is
@@ -15,15 +11,14 @@ Conventions (same as kpis.py and reliability.py):
     * An undefined result returns ``None``. Here that means a denominator of 0
       (nothing inspected or produced that day): there is no rate to report.
 
-NEW in this exercise, a design problem: four of these functions are the same
-shape, "part / whole", with the same checks:
+Design: four of these functions are the same shape, "part / whole", with
+the same checks:
     * both counts must be >= 0
     * the part can't be bigger than the whole
     * whole == 0 returns None
-Copying those checks into four functions means four places to fix every bug.
-Write the checks ONCE, in the private helper ``_rate`` below, and have the
-public functions call it. (The leading underscore means "for use inside this
-module only".)
+The checks live ONCE, in the private helper ``_rate``, and the public
+functions call it, so a bug is fixed in one place. (The leading underscore
+means "for use inside this module only".)
 
 Formulas (docs/01_requirements_analysis.md, section 4.3):
     First Pass Yield = Units passing first inspection without rework / Units inspected
@@ -50,7 +45,15 @@ def _rate(part: int, whole: int, part_name: str, whole_name: str) -> float | Non
     Raises:
         ValueError: If either count is negative, or part > whole.
     """
-    raise NotImplementedError("Your implementation goes here")
+    if part < 0:
+        raise ValueError(f"{part_name} must be >= 0, got {part}")
+    if whole < 0:
+        raise ValueError(f"{whole_name} must be >= 0, got {whole}")
+    if part > whole:
+        raise ValueError(f"{part_name} ({part}) cannot exceed {whole_name} ({whole})")
+    if whole == 0:
+        return None
+    return part / whole
 
 
 def calculate_fpy(passed_first_time: int, units_inspected: int) -> float | None:
@@ -63,7 +66,7 @@ def calculate_fpy(passed_first_time: int, units_inspected: int) -> float | None:
         >>> calculate_fpy(1880, 2000)
         0.94
     """
-    raise NotImplementedError("Your implementation goes here")
+    return _rate(passed_first_time, units_inspected, "passed_first_time", "units_inspected")
 
 
 def calculate_defect_rate(defective_units: int, units_inspected: int) -> float | None:
@@ -73,20 +76,23 @@ def calculate_defect_rate(defective_units: int, units_inspected: int) -> float |
         >>> calculate_defect_rate(120, 2000)
         0.06
     """
-    raise NotImplementedError("Your implementation goes here")
+    return _rate(defective_units, units_inspected, "defective_units", "units_inspected")
 
 
 def calculate_ppm(defective_units: int, units_inspected: int) -> float | None:
     """Return defective parts per million.
 
-    Must reuse ``calculate_defect_rate`` rather than repeat its formula.
-    Remember it can return ``None``.
+    Reuses ``calculate_defect_rate``, so it returns ``None`` when nothing
+    was inspected.
 
     Example:
         >>> calculate_ppm(120, 2000)
         60000.0
     """
-    raise NotImplementedError("Your implementation goes here")
+    defect_rate = calculate_defect_rate(defective_units, units_inspected)
+    if defect_rate is None:
+        return None
+    return defect_rate * PPM_FACTOR
 
 
 def calculate_scrap_rate(scrapped_units: int, total_produced: int) -> float | None:
@@ -96,7 +102,7 @@ def calculate_scrap_rate(scrapped_units: int, total_produced: int) -> float | No
         >>> calculate_scrap_rate(30, 2000)
         0.015
     """
-    raise NotImplementedError("Your implementation goes here")
+    return _rate(scrapped_units, total_produced, "scrapped_units", "total_produced")
 
 
 def calculate_rework_rate(reworked_units: int, total_produced: int) -> float | None:
@@ -106,4 +112,4 @@ def calculate_rework_rate(reworked_units: int, total_produced: int) -> float | N
         >>> calculate_rework_rate(90, 2000)
         0.045
     """
-    raise NotImplementedError("Your implementation goes here")
+    return _rate(reworked_units, total_produced, "reworked_units", "total_produced")
