@@ -134,3 +134,31 @@ def test_negative_values_are_rejected(func, args):
 #   * Error message for calculate_machine_utilisation names "calendar_time_min"
 #     when calendar time is negative
 # ===========================================================================
+
+def test_planned_24_7_makes_utilisation_equal_availability():
+    # Planned time == calendar time (10,080 min), 360 min down -> run 9,720.
+    # With the same denominator, the two KPIs give the same answer: 0.964285...
+    availability = calculate_availability(CALENDAR, DOWNTIME)
+    utilisation = calculate_machine_utilisation(CALENDAR - DOWNTIME, CALENDAR)
+    assert utilisation == pytest.approx(availability)
+    assert utilisation == pytest.approx(9720 / 10080)
+
+
+def test_all_downtime_unplanned_gives_share_of_one():
+    assert calculate_unplanned_downtime_share(DOWNTIME, DOWNTIME) == pytest.approx(1.0)
+
+
+def test_second_worked_example():
+    # One day, three 8-hour shifts planned: 1,440 min planned = 1,440 calendar.
+    # Down 120 min, of which 30 unplanned. Run time 1,320 min.
+    #   Downtime %      = 120 / 1,440 = 0.083333...
+    #   Unplanned share =  30 / 120   = 0.25
+    #   Utilisation     = 1,320 / 1,440 = 0.916666...
+    assert calculate_downtime_pct(120, 1440) == pytest.approx(1 / 12)
+    assert calculate_unplanned_downtime_share(30, 120) == pytest.approx(0.25)
+    assert calculate_machine_utilisation(1320, 1440) == pytest.approx(11 / 12)
+
+
+def test_utilisation_error_message_names_calendar_time():
+    with pytest.raises(ValueError, match="calendar_time_min"):
+        calculate_machine_utilisation(RUN_TIME, -1)

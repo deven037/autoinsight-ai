@@ -31,7 +31,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from autoinsight.analytics.ratios import checked_rate  # noqa: F401  (you'll use it)
+from autoinsight.analytics.ratios import checked_rate
 
 
 def calculate_mtbf(operating_time_min: float, failure_count: int) -> float | None:
@@ -131,15 +131,12 @@ def calculate_inherent_availability(mtbf_min: float, mttr_min: float) -> float:
 
 
 # ===========================================================================
-# DOWNTIME KPIs: YOUR TASK
-# Replace each ``raise NotImplementedError`` below. Run the tests with:
-#     .\.venv\Scripts\python.exe -m pytest tests/unit/test_downtime.py -v
+# DOWNTIME KPIs
+# All three are "part / whole", so each is a call to ``checked_rate``
+# (analytics/ratios.py), which supplies the checks (no negatives,
+# part <= whole, whole == 0 -> None).
 #
-# All three are "part / whole", so each should be a call to ``checked_rate``
-# (analytics/ratios.py) with the right names. That gives you the checks
-# (no negatives, part <= whole, whole == 0 -> None) for free.
-#
-# The new idea is about DENOMINATORS, not code. Three different "wholes":
+# What matters is the DENOMINATOR. Three different "wholes":
 #   * Planned production time: the time we INTENDED to run (shifts).
 #   * Total downtime: all stopped time inside the planned time.
 #   * Calendar time: every minute in the period, 24/7, planned or not.
@@ -159,7 +156,7 @@ def calculate_downtime_pct(downtime_min: float, planned_time_min: float) -> floa
         >>> calculate_downtime_pct(360, 4800)
         0.075
     """
-    raise NotImplementedError("Your implementation goes here")
+    return checked_rate(downtime_min, planned_time_min, "downtime_min", "planned_time_min")
 
 
 def calculate_unplanned_downtime_share(
@@ -178,7 +175,12 @@ def calculate_unplanned_downtime_share(
         >>> calculate_unplanned_downtime_share(270, 360)
         0.75
     """
-    raise NotImplementedError("Your implementation goes here")
+    return checked_rate(
+        unplanned_downtime_min,
+        total_downtime_min,
+        "unplanned_downtime_min",
+        "total_downtime_min",
+    )
 
 
 def calculate_machine_utilisation(run_time_min: float, calendar_time_min: float) -> float | None:
@@ -196,4 +198,4 @@ def calculate_machine_utilisation(run_time_min: float, calendar_time_min: float)
         >>> calculate_machine_utilisation(4440, 10080)
         0.44047619047619047
     """
-    raise NotImplementedError("Your implementation goes here")
+    return checked_rate(run_time_min, calendar_time_min, "run_time_min", "calendar_time_min")
