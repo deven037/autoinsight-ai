@@ -16,9 +16,8 @@ the same checks:
     * both counts must be >= 0
     * the part can't be bigger than the whole
     * whole == 0 returns None
-The checks live ONCE, in the private helper ``_rate``, and the public
-functions call it, so a bug is fixed in one place. (The leading underscore
-means "for use inside this module only".)
+The checks live ONCE, in ``checked_rate`` (analytics/ratios.py), and the
+public functions call it, so a bug is fixed in one place.
 
 Formulas (docs/01_requirements_analysis.md, section 4.3):
     First Pass Yield = Units passing first inspection without rework / Units inspected
@@ -30,30 +29,9 @@ Formulas (docs/01_requirements_analysis.md, section 4.3):
 
 from __future__ import annotations
 
+from autoinsight.analytics.ratios import checked_rate
+
 PPM_FACTOR = 1_000_000
-
-
-def _rate(part: int, whole: int, part_name: str, whole_name: str) -> float | None:
-    """Return ``part / whole`` after validating both counts.
-
-    The ``*_name`` arguments are only used to build clear error messages,
-    e.g. "defective_units (120) cannot exceed units_inspected (100)".
-
-    Returns:
-        A fraction between 0 and 1, or ``None`` if ``whole`` is 0.
-
-    Raises:
-        ValueError: If either count is negative, or part > whole.
-    """
-    if part < 0:
-        raise ValueError(f"{part_name} must be >= 0, got {part}")
-    if whole < 0:
-        raise ValueError(f"{whole_name} must be >= 0, got {whole}")
-    if part > whole:
-        raise ValueError(f"{part_name} ({part}) cannot exceed {whole_name} ({whole})")
-    if whole == 0:
-        return None
-    return part / whole
 
 
 def calculate_fpy(passed_first_time: int, units_inspected: int) -> float | None:
@@ -66,7 +44,7 @@ def calculate_fpy(passed_first_time: int, units_inspected: int) -> float | None:
         >>> calculate_fpy(1880, 2000)
         0.94
     """
-    return _rate(passed_first_time, units_inspected, "passed_first_time", "units_inspected")
+    return checked_rate(passed_first_time, units_inspected, "passed_first_time", "units_inspected")
 
 
 def calculate_defect_rate(defective_units: int, units_inspected: int) -> float | None:
@@ -76,7 +54,7 @@ def calculate_defect_rate(defective_units: int, units_inspected: int) -> float |
         >>> calculate_defect_rate(120, 2000)
         0.06
     """
-    return _rate(defective_units, units_inspected, "defective_units", "units_inspected")
+    return checked_rate(defective_units, units_inspected, "defective_units", "units_inspected")
 
 
 def calculate_ppm(defective_units: int, units_inspected: int) -> float | None:
@@ -102,7 +80,7 @@ def calculate_scrap_rate(scrapped_units: int, total_produced: int) -> float | No
         >>> calculate_scrap_rate(30, 2000)
         0.015
     """
-    return _rate(scrapped_units, total_produced, "scrapped_units", "total_produced")
+    return checked_rate(scrapped_units, total_produced, "scrapped_units", "total_produced")
 
 
 def calculate_rework_rate(reworked_units: int, total_produced: int) -> float | None:
@@ -112,4 +90,4 @@ def calculate_rework_rate(reworked_units: int, total_produced: int) -> float | N
         >>> calculate_rework_rate(90, 2000)
         0.045
     """
-    return _rate(reworked_units, total_produced, "reworked_units", "total_produced")
+    return checked_rate(reworked_units, total_produced, "reworked_units", "total_produced")
