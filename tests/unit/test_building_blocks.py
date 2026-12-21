@@ -222,3 +222,48 @@ def test_inject_missing_unknown_column_names_it():
 # of poisson_counts (for a Poisson count, variance = mean); delivery_delays with
 # size 0; inject_missing on a text column.
 # ===========================================================================
+# (Written by Claude at your request, 2026-12-21.)
+
+
+def test_good_parts_works_on_a_table_of_lines_by_shifts():
+    total = np.array([[500, 480, 0], [510, 495, 505]])  # 2 lines x 3 shifts
+    good = good_parts(rng(), total, 0.05)
+    assert good.shape == (2, 3)
+    assert ((good >= 0) & (good <= total)).all()
+    assert good[0, 2] == 0  # no parts made -> no good parts
+
+
+def test_poisson_variance_equals_mean():
+    # A defining property of the Poisson distribution: variance = mean.
+    counts = poisson_counts(rng(), mean=4.0, size=N)
+    assert counts.var() == pytest.approx(4.0, abs=0.1)
+
+
+def test_delivery_delays_size_zero():
+    assert delivery_delays(rng(), 0.9, 2.0, 0).shape == (0,)
+
+
+def test_inject_missing_on_text_column():
+    df = pd.DataFrame({"supplier": ["Acme", "Borg", "Cyan", "Dyna"]})
+    result = inject_missing(rng(), df, "supplier", 0.5)
+    assert result["supplier"].isna().sum() == 2
+
+
+def test_one_generator_through_several_calls_is_reproducible():
+    # How the simulator uses rng: ONE generator, passed to function after function.
+    def run(seed):
+        g = np.random.default_rng(seed)
+        stops = poisson_counts(g, 2.0, 10)
+        good = good_parts(g, np.full(10, 400), 0.03)
+        delays = delivery_delays(g, 0.9, 2.5, 10)
+        return stops, good, delays
+
+    first, second = run(2015), run(2015)
+    for a, b in zip(first, second, strict=True):
+        assert np.array_equal(a, b)
+
+
+def test_each_call_moves_the_generator_on():
+    # Two calls on the SAME generator give different numbers: it doesn't restart.
+    g = rng()
+    assert not np.array_equal(poisson_counts(g, 3.0, 50), poisson_counts(g, 3.0, 50))
