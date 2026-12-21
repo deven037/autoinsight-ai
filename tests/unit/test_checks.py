@@ -203,3 +203,51 @@ def test_input_is_not_modified():
 # Ideas: an empty DataFrame (0 rows) should give an empty Series, not an error;
 # allowed values with numbers instead of text; a timestamp range check.
 # ===========================================================================
+# (Written by Claude at your request, 2026-12-20.)
+
+EMPTY = SAMPLE.iloc[0:0]  # same columns, 0 rows
+
+
+@pytest.mark.parametrize(
+    "check",
+    [
+        lambda df: null_violations(df, "volt"),
+        lambda df: range_violations(df, "volt", minimum=0),
+        lambda df: allowed_value_violations(df, "model", KNOWN_MODELS),
+        lambda df: duplicate_violations(df, ["machine_id", "datetime"]),
+        lambda df: missing_reference_violations(df, "machine_id", KNOWN_MACHINES),
+    ],
+    ids=["null", "range", "allowed", "duplicate", "reference"],
+)
+def test_empty_dataframe_gives_empty_mask(check):
+    # A file with a header and no rows is not an error: nothing is broken.
+    result = check(EMPTY)
+    assert result.empty
+    assert result.dtype == bool
+
+
+def test_allowed_values_with_numbers():
+    assert_flags(allowed_value_violations(SAMPLE, "machine_id", [1, 2, 3]),
+                 [False, False, False, False, True, False])
+
+
+def test_allowed_values_accepts_a_generator():
+    # A generator can be read only once; the check must still see every value.
+    allowed = (f"model{n}" for n in range(1, 5))
+    assert_flags(allowed_value_violations(SAMPLE, "model", allowed),
+                 [False, False, True, False, False, False])
+
+
+def test_range_on_timestamps():
+    # The core tables only cover 2014-2016 (dim_date); later readings must be caught.
+    late = SAMPLE.assign(datetime=SAMPLE["datetime"].where(SAMPLE.index != 105,
+                                                           pd.Timestamp("2017-03-01")))
+    result = range_violations(late, "datetime",
+                              minimum=pd.Timestamp("2014-01-01"),
+                              maximum=pd.Timestamp("2016-12-31 23:00"))
+    assert result.tolist() == [False, False, False, False, False, True]
+
+
+def test_unknown_column_in_required_columns_is_not_an_error():
+    # check_required_columns reports missing columns; it never raises for them.
+    assert check_required_columns(SAMPLE, ["rotate"]) == ["rotate"]

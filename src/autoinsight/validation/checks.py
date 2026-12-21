@@ -1,6 +1,7 @@
 """Row-level data quality checks on pandas DataFrames.
 
-YOUR EXERCISE (Topic 1.4). Guide: docs/learning/topic_1_4_validation_guide.md
+Topic 1.4 exercise, completed by Claude at your request (2026-12-20).
+Guide: docs/learning/topic_1_4_validation_guide.md
 Specification: tests/unit/test_checks.py
 
 Shared rules for every function below
@@ -27,17 +28,26 @@ from collections.abc import Iterable, Sequence
 import pandas as pd
 
 
+def _require_column(df: pd.DataFrame, column: str) -> None:
+    """Raise ValueError if ``column`` is not a column of ``df``."""
+    if column not in df.columns:
+        raise ValueError(f"column {column!r} is not in the DataFrame")
+
+
 def check_required_columns(df: pd.DataFrame, required: Sequence[str]) -> list[str]:
     """Return the names in ``required`` that are not columns of ``df``.
 
     Keep the order of ``required``. Return an empty list when nothing is missing.
     """
-    raise NotImplementedError("Topic 1.4 exercise: write this function")
+    # A missing column is the answer here, not an error: the caller decides
+    # what to do (the pipeline will stop loading that file).
+    return [name for name in required if name not in df.columns]
 
 
 def null_violations(df: pd.DataFrame, column: str) -> pd.Series:
     """Completeness: True where ``column`` has a missing value."""
-    raise NotImplementedError("Topic 1.4 exercise: write this function")
+    _require_column(df, column)
+    return df[column].isna()
 
 
 def range_violations(
@@ -52,7 +62,23 @@ def range_violations(
     may be None, meaning "no limit on that side", but not both.
     Raises ValueError if both bounds are None or ``minimum > maximum``.
     """
-    raise NotImplementedError("Topic 1.4 exercise: write this function")
+    _require_column(df, column)
+    if minimum is None and maximum is None:
+        raise ValueError(f"range check on {column!r} needs a minimum, a maximum or both")
+    if minimum is not None and maximum is not None and minimum > maximum:
+        raise ValueError(
+            f"range check on {column!r}: minimum {minimum} is above maximum {maximum}"
+        )
+
+    values = df[column]
+    broken = pd.Series(False, index=df.index)
+    if minimum is not None:
+        broken |= values < minimum
+    if maximum is not None:
+        broken |= values > maximum
+    # Comparisons with NaN are already False; notna() makes that explicit and
+    # also covers types where a missing value compares differently.
+    return broken & values.notna()
 
 
 def allowed_value_violations(
@@ -62,7 +88,13 @@ def allowed_value_violations(
 
     Raises ValueError if ``allowed`` is empty.
     """
-    raise NotImplementedError("Topic 1.4 exercise: write this function")
+    _require_column(df, column)
+    allowed = list(allowed)  # read once: a generator can't be checked and then used
+    if not allowed:
+        raise ValueError(f"allowed-value check on {column!r} has no allowed values")
+
+    values = df[column]
+    return values.notna() & ~values.isin(allowed)
 
 
 def duplicate_violations(df: pd.DataFrame, columns: Sequence[str]) -> pd.Series:
@@ -72,7 +104,13 @@ def duplicate_violations(df: pd.DataFrame, columns: Sequence[str]) -> pd.Series:
     which copy is right, so a person has to decide.
     Raises ValueError if ``columns`` is empty.
     """
-    raise NotImplementedError("Topic 1.4 exercise: write this function")
+    columns = list(columns)
+    if not columns:
+        raise ValueError("duplicate check needs at least one key column")
+    for column in columns:
+        _require_column(df, column)
+
+    return df.duplicated(subset=columns, keep=False)
 
 
 def missing_reference_violations(
@@ -83,4 +121,6 @@ def missing_reference_violations(
     Example: a telemetry row for machine 101 when the machines file only has 1-100.
     An empty ``valid_values`` is allowed: then every non-missing value breaks the rule.
     """
-    raise NotImplementedError("Topic 1.4 exercise: write this function")
+    _require_column(df, column)
+    values = df[column]
+    return values.notna() & ~values.isin(list(valid_values))
