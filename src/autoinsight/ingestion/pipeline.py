@@ -32,6 +32,14 @@ from autoinsight.ingestion.sources import (
     AZURE_MAINT,
     AZURE_TELEMETRY,
     DATA_SOURCE,
+    SIM_DELIVERIES,
+    SIM_INVENTORY,
+    SIM_LINES,
+    SIM_MACHINE_LINES,
+    SIM_MATERIALS,
+    SIM_PRODUCTION,
+    SIM_SUPPLIERS,
+    SIMULATED,
     SOURCES,
     TableSpec,
 )
@@ -39,7 +47,7 @@ from autoinsight.ingestion.validate import CheckResult, Context, Validated, read
 
 logger = logging.getLogger(__name__)
 
-EXTERNAL_DIR = PROJECT_ROOT / "data" / "external"
+DATA_DIR = PROJECT_ROOT / "data"  # spec.file paths are relative to this
 TELEMETRY_CHUNK_ROWS = 1_000_000  # telemetry.csv is 8.7 million rows (810 MB) for all machines
 
 
@@ -65,8 +73,12 @@ class RunSummary:
 
 # --------------------------------------------------------------------------- entry point
 
-def run_source(engine: Engine, source: str, data_dir: Path = EXTERNAL_DIR) -> RunSummary:
-    """Load one source ("azure_pdm" or "ai4i") end to end. See the module docstring."""
+def run_source(engine: Engine, source: str, data_dir: Path = DATA_DIR) -> RunSummary:
+    """Load one source ("azure_pdm", "ai4i" or "simulator") end to end.
+
+    See the module docstring. The simulator needs azure_pdm loaded first: its
+    machine-to-line assignments refer to core.dim_machine.
+    """
     if source not in SOURCES:
         raise ValueError(f"unknown source {source!r}; expected one of {sorted(SOURCES)}")
 
@@ -75,8 +87,7 @@ def run_source(engine: Engine, source: str, data_dir: Path = EXTERNAL_DIR) -> Ru
     try:
         raws = {spec.name: _read(spec, data_dir) for spec in SOURCES[source]}
         with engine.begin() as conn:
-            loader = _load_azure if source == "azure_pdm" else _load_ai4i
-            summary = loader(conn, load_id, raws)
+            summary = LOADERS[source](conn, load_id, raws)
     except Exception as exc:
         _finish_run(engine, load_id, "failed", f"{type(exc).__name__}: {exc}")
         raise
@@ -99,7 +110,7 @@ def _load_azure(conn: Connection, load_id: int, raws: dict[str, pd.DataFrame]) -
     calendar = _calendar_range(conn)
     machines = validate(raws[AZURE_MACHINES.name], AZURE_MACHINES, Context(calendar=calendar))
     valid_ids = frozenset(int(i) for i in machines.clean["machine_id"])
-    context = Context(valid_machines=valid_ids, calendar=calendar)
+    context = Context(references={"machine": valid_ids}, calendar=calendar)
     facts = [validate(raws[s.name], s, context)
              for s in (AZURE_TELEMETRY, AZURE_ERRORS, AZURE_MAINT, AZURE_FAILURES)]
     checked = [machines, *facts]
@@ -131,6 +142,69 @@ def _load_ai4i(conn: Connection, load_id: int, raws: dict[str, pd.DataFrame]) ->
                  {"ds": DATA_SOURCE})
     _copy_frame(conn, "ml.ai4i_observation", ai4i_rows(checked.clean))
     return _summarise(load_id, "ai4i", [checked])
+
+
+def _load_simulator(conn: Connection, load_id: int, raws: dict[str, pd.DataFrame]) -> RunSummary:
+    """Project-simulated plant data (Topic 1.5). Same pattern as Azure: replace raw,
+    check, upsert dimensions, replace this source's facts."""
+    for spec in SOURCES["simulator"]:
+        _replace_raw(conn, spec, load_id, raws[spec.name])
+
+    refs: dict[str, frozenset] = {
+        "machine": frozenset(_key_map(conn, "core.dim_machine", "source_machine_id",
+                                      "machine_key")),
+        "shift": frozenset(r[0] for r in conn.execute(
+            text("SELECT shift_code FROM core.dim_shift"))),
+    }
+    calendar = _calendar_range(conn)
+    checked: dict[str, Validated] = {}
+    # SOURCES order guarantees lines and suppliers come before the tables that refer to them.
+    for spec in SOURCES["simulator"]:
+        checked[spec.name] = validate(raws[spec.name], spec, Context(refs, calendar))
+        if spec is SIM_LINES:
+            refs["line"] = frozenset(checked[spec.name].clean["line_code"])
+        elif spec is SIM_SUPPLIERS:
+            refs["supplier"] = frozenset(checked[spec.name].clean["supplier_code"])
+        elif spec is SIM_MATERIALS:
+            refs["material"] = frozenset(checked[spec.name].clean["material_code"])
+    _save_dq(conn, load_id, list(checked.values()))
+
+    lines = checked[SIM_LINES.name].clean
+    _upsert(conn, "core.dim_line", "line_code", [
+        {"line_code": r.line_code, "product_name": r.product_name,
+         "ideal_cycle_time_min": float(r.ideal_cycle_time_min), "data_source": SIMULATED}
+        for r in lines.itertuples()])
+    _upsert(conn, "core.dim_supplier", "supplier_code", [
+        {"supplier_code": r.supplier_code, "supplier_name": r.supplier_name,
+         "data_source": SIMULATED}
+        for r in checked[SIM_SUPPLIERS.name].clean.itertuples()])
+    supplier_keys = _key_map(conn, "core.dim_supplier", "supplier_code", "supplier_key")
+    _upsert(conn, "core.dim_material", "material_code", [
+        {"material_code": r.material_code, "material_name": r.material_name, "unit": r.unit,
+         "unit_cost_eur": float(r.unit_cost_eur),
+         "supplier_key": supplier_keys[r.supplier_code], "data_source": SIMULATED}
+        for r in checked[SIM_MATERIALS.name].clean.itertuples()])
+
+    keys = {
+        "machine": _key_map(conn, "core.dim_machine", "source_machine_id", "machine_key"),
+        "line": _key_map(conn, "core.dim_line", "line_code", "line_key"),
+        "supplier": supplier_keys,
+        "material": _key_map(conn, "core.dim_material", "material_code", "material_key"),
+    }
+    targets = {
+        "core.bridge_machine_line": machine_line_rows(
+            checked[SIM_MACHINE_LINES.name].clean, keys),
+        "core.fact_production_shift": production_rows(checked[SIM_PRODUCTION.name].clean, keys),
+        "core.fact_delivery": delivery_rows(checked[SIM_DELIVERIES.name].clean, keys),
+        "core.fact_inventory_daily": inventory_rows(checked[SIM_INVENTORY.name].clean, keys),
+    }
+    for table, frame in targets.items():
+        conn.execute(text(f"DELETE FROM {table} WHERE data_source = :ds"), {"ds": SIMULATED})
+        _copy_frame(conn, table, frame)
+    return _summarise(load_id, "simulator", list(checked.values()))
+
+
+LOADERS = {"azure_pdm": _load_azure, "ai4i": _load_ai4i, "simulator": _load_simulator}
 
 
 # --------------------------------------------------------------------------- shaping rows
@@ -189,6 +263,47 @@ def failure_rows(clean: pd.DataFrame, machine_keys: dict[int, int],
         "component_key": _with_component_key(clean["failure"], component_keys),
         "data_source": DATA_SOURCE,
     })
+
+
+def _lookup(codes: pd.Series, mapping: dict, what: str) -> pd.Series:
+    keys = codes.map(mapping)
+    if keys.isna().any():  # the known_* rules should have stopped these rows
+        raise PipelineError(f"{int(keys.isna().sum())} row(s) have no {what}")
+    return keys.astype("int64")
+
+
+def machine_line_rows(clean: pd.DataFrame, keys: dict[str, dict]) -> pd.DataFrame:
+    return pd.DataFrame({
+        "machine_key": _lookup(clean["machine_id"], keys["machine"], "machine_key"),
+        "line_key": _lookup(clean["line_code"], keys["line"], "line_key"),
+        "data_source": SIMULATED,
+    })
+
+
+def production_rows(clean: pd.DataFrame, keys: dict[str, dict]) -> pd.DataFrame:
+    rows = clean.drop(columns=["line_code"])
+    rows.insert(0, "line_key", _lookup(clean["line_code"], keys["line"], "line_key"))
+    rows["production_date"] = rows["production_date"].dt.date
+    return rows.assign(data_source=SIMULATED)
+
+
+def delivery_rows(clean: pd.DataFrame, keys: dict[str, dict]) -> pd.DataFrame:
+    rows = clean.drop(columns=["material_code", "supplier_code"])
+    rows.insert(1, "material_key",
+                _lookup(clean["material_code"], keys["material"], "material_key"))
+    rows.insert(2, "supplier_key",
+                _lookup(clean["supplier_code"], keys["supplier"], "supplier_key"))
+    for column in ("order_date", "promised_date", "delivered_date"):
+        rows[column] = rows[column].dt.date
+    return rows.assign(data_source=SIMULATED)
+
+
+def inventory_rows(clean: pd.DataFrame, keys: dict[str, dict]) -> pd.DataFrame:
+    rows = clean.drop(columns=["material_code"])
+    rows.insert(0, "material_key",
+                _lookup(clean["material_code"], keys["material"], "material_key"))
+    rows["inventory_date"] = rows["inventory_date"].dt.date
+    return rows.assign(data_source=SIMULATED)
 
 
 def ai4i_rows(clean: pd.DataFrame) -> pd.DataFrame:
@@ -266,6 +381,19 @@ def _upsert_components(conn: Connection, codes: set[str]) -> None:
         conn.execute(text(
             "INSERT INTO core.dim_component (component_code, data_source) VALUES (:code, :ds) "
             "ON CONFLICT (component_code) DO NOTHING"), rows)
+
+
+def _upsert(conn: Connection, table: str, natural_key: str, rows: list[dict]) -> None:
+    """Insert new rows; update existing ones (matched on ``natural_key``), so the
+    surrogate key of an existing row never changes between runs."""
+    if not rows:
+        return
+    columns = list(rows[0])
+    updates = ", ".join(f"{c} = EXCLUDED.{c}" for c in columns if c != natural_key)
+    conn.execute(text(
+        f"INSERT INTO {table} ({', '.join(columns)}) "
+        f"VALUES ({', '.join(':' + c for c in columns)}) "
+        f"ON CONFLICT ({natural_key}) DO UPDATE SET {updates}"), rows)
 
 
 def _key_map(conn: Connection, table: str, natural: str, surrogate: str) -> dict:

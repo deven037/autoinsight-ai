@@ -109,6 +109,8 @@ Pitfalls:
 
 ## 5. What Claude builds after your functions pass
 
+> **Built 2026-12-21.** Final design, assumptions and verification: `docs/design/simulator_design.md`.
+
 Recorded now so the decisions are visible before any code is written. Details will be
 fixed in `docs/design/simulator_design.md`.
 

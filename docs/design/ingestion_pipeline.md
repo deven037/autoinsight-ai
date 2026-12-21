@@ -6,7 +6,7 @@
 **Run it:**
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\run_pipeline.py            # all sources (about 30 s)
+.\.venv\Scripts\python.exe scripts\run_pipeline.py            # all sources (about 30 s): azure_pdm, ai4i, simulator
 .\.venv\Scripts\python.exe scripts\run_pipeline.py --source ai4i
 ```
 
@@ -49,6 +49,7 @@ Database-free parts are unit tested in `tests/unit/test_ingestion.py`.
 | D11 | **`dq.load_run` is written in its own transactions** (start and finish). | If the load fails and rolls back, the failed run and its error message are still recorded. |
 | D12 | **Bulk insert with PostgreSQL `COPY`.** | 876k rows in seconds; row-by-row INSERT would take minutes. |
 | D13 | **Database roles deferred** to Modules 4 and 6 (see the Topic 1.4 guide, section 6). | Each role needs a password in `.env`; nothing uses them yet. |
+| D14 | **A third source, `simulator`** (added in Topic 1.5, migration 006), loaded after `azure_pdm` because its machine-to-line rows refer to `core.dim_machine`. Its rows are replaced by `data_source = 'project_simulated'`, so they never touch Azure or AI4I rows. References are now general (`known_line`, `known_supplier`, ...), and every date column gets its own `in_calendar:<column>` rule. File paths are relative to `data/`. | One pipeline and one set of rules for every source; see `docs/design/simulator_design.md`. |
 
 ## 3. Rules per table
 

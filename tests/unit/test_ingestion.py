@@ -139,9 +139,10 @@ def test_telemetry_checks_machine_and_calendar():
                      ["2015-01-01 06:00:00", "7", "150", "500", "100", "40"],   # unknown machine
                      ["2017-01-01 06:00:00", "1", "150", "500", "100", "40"],   # after dim_date
                      ["2015-01-01 07:00:00", "1", "-1", "500", "100", "40"]])   # negative volt
-    v = validate(raw, AZURE_TELEMETRY, Context(valid_machines=frozenset({1}), calendar=CALENDAR))
+    context = Context(references={"machine": frozenset({1})}, calendar=CALENDAR)
+    v = validate(raw, AZURE_TELEMETRY, context)
     assert failed(v, "known_machine") == 1
-    assert failed(v, "in_calendar") == 1
+    assert failed(v, "in_calendar:datetime") == 1
     assert failed(v, "range:volt") == 1
     assert v.passed.tolist() == [True, False, False, False]
 

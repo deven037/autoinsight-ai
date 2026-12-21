@@ -64,3 +64,16 @@ For each dataset added, record: source URL · download date · licence · file n
 | Data quality notes for Topic 1.4 | 186 of 6,726 failures have no maintenance row with the same time, machine and component, although the source documentation says failures are a subset of maintenance. Validation must report this. |
 | Not the Kaggle version | The Kaggle re-upload (100 machines, licence "Unknown") has the same telemetry row count for 100 machines (876,100), but other tables differ (for example about 3,900 error rows versus 1,297 here). Results will therefore not match Kaggle tutorials exactly. |
 | Limitations | Synthetic; generic machines, not labelled as automotive; times rounded to the hour. |
+
+### Project simulator: `simulated/`
+
+| Item | Detail |
+|---|---|
+| Source | Our own code, `src/autoinsight/simulation/`, run with `scripts/simulate_data.py`. Not downloaded; regenerated on demand (the folder is git-ignored). |
+| Provenance label | `project_simulated` |
+| Seed | 2015 (default). The same seed writes identical files. |
+| Backbone | The real Azure PdM failures and maintenance for machines 1–100 drive the simulated downtime, so both sources tell one story. |
+| Files (seed 2015) | `lines.csv` 10 · `machine_lines.csv` 100 · `suppliers.csv` 5 · `materials.csv` 6 · `production.csv` 10,958 · `deliveries.csv` 314 · `inventory.csv` 2,190 rows · `manifest.json` |
+| Injected problems | production: 22 missing good counts, 5 totals ×10, 8 duplicated rows; deliveries: 3 missing delivered quantities, 2 duplicated rows. Exact rows in `manifest.json`. |
+| Assumptions | Every rate, duration and distribution: [docs/design/simulator_design.md](../docs/design/simulator_design.md). |
+| Limitations | Patterns exist because we put them there. Results demonstrate method, not real-world truth. Supplier names are fictional. |
