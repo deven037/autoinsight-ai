@@ -8,6 +8,7 @@ Flow for one table:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from autoinsight.validation.checks import (
 )
 
 TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
+DATE_FORMAT = "%Y-%m-%d"
 
 
 class SourceFormatError(ValueError):
@@ -65,9 +67,9 @@ def read_source(path: Path, spec: TableSpec, chunksize: int | None = None) -> pd
 def _in_scope(chunk: pd.DataFrame, spec: TableSpec) -> pd.DataFrame:
     """Keep machines 1-100. Rows whose machine ID isn't a number are KEPT,
     so the checks report them instead of the filter hiding them."""
-    if spec.machine_column is None:
+    if spec.scope_column is None:
         return chunk
-    source_column = next(k for k, v in spec.columns.items() if v == spec.machine_column)
+    source_column = next(k for k, v in spec.columns.items() if v == spec.scope_column)
     ids = pd.to_numeric(chunk[source_column], errors="coerce")
     return chunk[ids.isna() | ids.between(1, MAX_MACHINE_ID)]
 
@@ -78,7 +80,7 @@ def parse_types(raw: pd.DataFrame, spec: TableSpec) -> pd.DataFrame:
     """Convert each column to its type. A value that can't be converted becomes missing.
 
     "int" must be a whole number ("3.5" fails). "flag" must be exactly "0" or "1".
-    "timestamp" must match YYYY-MM-DD HH:MM:SS.
+    "timestamp" must match YYYY-MM-DD HH:MM:SS; "date" must match YYYY-MM-DD.
     """
     typed = pd.DataFrame(index=raw.index)
     for column, kind in spec.types.items():
@@ -94,6 +96,8 @@ def parse_types(raw: pd.DataFrame, spec: TableSpec) -> pd.DataFrame:
             typed[column] = values.map({"0": False, "1": True}).astype("boolean")
         elif kind == "timestamp":
             typed[column] = pd.to_datetime(values, format=TIMESTAMP_FORMAT, errors="coerce")
+        elif kind == "date":
+            typed[column] = pd.to_datetime(values, format=DATE_FORMAT, errors="coerce")
         else:  # pragma: no cover - guarded by the ColumnType Literal
             raise ValueError(f"unknown column type {kind!r} for {column!r}")
     return typed
@@ -105,7 +109,8 @@ def parse_types(raw: pd.DataFrame, spec: TableSpec) -> pd.DataFrame:
 class Context:
     """Facts from outside the table that some rules need."""
 
-    valid_machines: frozenset[int] | None = None          # machine IDs that passed their checks
+    # Reference name -> valid values, e.g. {"machine": frozenset({1, 2, ...})}.
+    references: Mapping[str, frozenset] = field(default_factory=dict)
     calendar: tuple[pd.Timestamp, pd.Timestamp] | None = None  # first and last moment in dim_date
 
 
@@ -163,19 +168,25 @@ def rules_for(spec: TableSpec, context: Context) -> list[Rule]:
     rules: list[Rule] = []
     if spec.key:
         rules.append(Rule("unique_key", lambda df: _duplicate_keys(df, spec.key)))
-    if spec.must_reference_machine:
-        if context.valid_machines is None:
-            raise ValueError(f"{spec.name}: needs the valid machine IDs to check references")
-        valid = context.valid_machines
-        rules.append(Rule("known_machine", lambda df: missing_reference_violations(
-            df, spec.machine_column, valid)))
-    if spec.timestamp_column:
+    for column, reference in spec.references.items():
+        if reference not in context.references:
+            raise ValueError(f"{spec.name}: needs the valid {reference} values "
+                             f"to check {column!r}")
+        rules.append(_reference_rule(column, reference, context.references[reference]))
+    if spec.calendar_columns:
         if context.calendar is None:
-            raise ValueError(f"{spec.name}: needs the calendar range to check timestamps")
-        start, end = context.calendar
-        rules.append(Rule("in_calendar", lambda df: range_violations(
-            df, spec.timestamp_column, start, end)))
+            raise ValueError(f"{spec.name}: needs the calendar range to check dates")
+        rules += [_calendar_rule(column, *context.calendar) for column in spec.calendar_columns]
     return rules + list(spec.rules)
+
+
+def _reference_rule(column: str, reference: str, valid: frozenset) -> Rule:
+    return Rule(f"known_{reference}",
+                lambda df: missing_reference_violations(df, column, valid))
+
+
+def _calendar_rule(column: str, start: pd.Timestamp, end: pd.Timestamp) -> Rule:
+    return Rule(f"in_calendar:{column}", lambda df: range_violations(df, column, start, end))
 
 
 def validate(raw: pd.DataFrame, spec: TableSpec, context: Context = Context()) -> Validated:

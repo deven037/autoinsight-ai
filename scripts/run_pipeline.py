@@ -5,7 +5,8 @@ Usage:
     .\\.venv\\Scripts\\python.exe scripts\\run_pipeline.py --source ai4i       # one source
 
 Safe to run again: each run replaces that source's rows instead of adding to them.
-Needs the files from scripts/download_datasets.py and migrations up to 005.
+Needs the files from scripts/download_datasets.py and scripts/simulate_data.py,
+and all migrations applied. Order with --source all: azure_pdm, ai4i, simulator.
 Exit code 0 on success, 1 on any problem (a failed source changes nothing).
 """
 
@@ -49,7 +50,8 @@ def main() -> int:
         print(f"Could not connect to the database: {exc.orig}")
         return 1
     except FileNotFoundError as exc:
-        print(f"Source file missing ({exc.filename}). Run scripts/download_datasets.py first.")
+        print(f"Source file missing ({exc.filename}). Run scripts/download_datasets.py "
+              "and scripts/simulate_data.py first.")
         return 1
     except (SourceFormatError, PipelineError) as exc:
         print(f"Load failed, nothing changed: {exc}")
