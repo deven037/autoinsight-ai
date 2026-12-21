@@ -113,6 +113,8 @@ broken.
 
 ## 6. What Claude builds after your checks pass
 
+> **Built 2026-12-21.** Final design and verification: `docs/design/ingestion_pipeline.md`.
+
 Recorded here so the decisions are visible before any code is written:
 
 - **Migration 005:** `raw` tables (every column as text, plus `load_id` and file name),
